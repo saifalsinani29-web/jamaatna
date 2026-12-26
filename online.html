@@ -25,6 +25,14 @@ canvas{width:100%;aspect-ratio:1;background:#fff;border-radius:16px;touch-action
 @keyframes pop{from{transform:scale(0) rotate(-30deg)}}
 #app>*{animation:rise .45s cubic-bezier(.2,1.4,.4,1) both}
 @keyframes rise{from{opacity:0;transform:translateY(30px)}}
+.still>*{animation:none!important}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.grid button{font:800 14px Tajawal,sans-serif;padding:2px;min-height:58px;border-radius:10px;background:#f6e7c8;box-shadow:0 3px 0 #0005;color:#2a1712}
+.grid button.k0{background:#d32f2f;color:#fff}.grid button.k1{background:#1976d2;color:#fff}.grid button.k2{background:#a89c86}.grid button.k3{background:#111;color:#fff}
+.grid button.hint{outline:3px solid #fff;outline-offset:-3px}
+.grid button.done{opacity:.45}
+.grid button.sel{outline:4px solid #f4ad3d;transform:scale(1.08)}
+.t0{background:#d32f2f;color:#fff}.t1{background:#1976d2;color:#fff}
 ol{text-align:right;line-height:1.8;background:#0004;border-radius:16px;padding:12px 34px 12px 12px}
 .row{display:flex;justify-content:space-between;padding:4px 8px}
 </style>
@@ -97,6 +105,8 @@ function reveal(title){
 }
 function render(id){
   const S=R.state||{phase:'lobby'},boss=host()===me,key=S.phase+(S.round||'')+(boss?'h':''),art=S.drawer===me;
+  app.className='';
+  if(String(S.phase).startsWith('cn')){g=null;feed=null;view='';cnRender(S,boss);return}
   if(S.phase==='draw'){if(view!==key){view=key;drawScreen(S)}if(feed)updateFeed();return}
   g=null;feed=null;
   if(S.phase==='result'&&shown!==S.round){if(view!=='gift'+S.round){view='gift'+S.round;reveal({key:S.round,id})}return}
@@ -107,7 +117,7 @@ function render(id){
     add(make('h2','الغرفة '+id));
     btn('📤 أرسل الرابط',async b=>{try{if(navigator.share)await navigator.share({title:'جمعتنا',url:location.href});else{await navigator.clipboard.writeText(location.href);b.textContent='انتسخ الرابط'}}catch(e){}});
     const list=make('div','','box');players().forEach(([pid,p])=>list.append(make('p',(pid===host()?'👑 ':'')+p.name+(p.on?'':' (طالع)'))));add(list);
-    if(boss){add(make('h2','وش نلعب؟'));btn('✏️ ارسم وخمّن',()=>room.child('state').set({phase:'intro'}),'alt')}
+    if(boss){add(make('h2','وش نلعب؟'));btn('✏️ ارسم وخمّن',()=>room.child('state').set({phase:'intro'}),'alt');btn('🕵️ الشفرة',()=>room.child('state').set({phase:'cnTeams'}))}
     else add(make('p','في انتظار القائد يختار اللعبة…'));
   }else if(S.phase==='intro'){
     add(make('h2','✏️ ارسم وخمّن'));const o=make('ol');['من 2 لين 12 لاعب، كل واحد من جواله.','لما يجي دورك تختار كلمة من 3 وترسمها خلال 60 ثانية.','الباقين يكتبون تخمينهم.','أول واحد يعرفها ياخذ نقطة، والرسام ياخذ نقطة.','كل واحد يرسم مرة وحدة، وأكثر نقاط يفوز.'].forEach(t=>o.append(make('li',t)));add(o);
@@ -168,6 +178,60 @@ function drawScreen(S){
     const send=()=>{const t=x.value.trim();if(!t||R.state.phase!=='draw'||R.state.end-now()>60000)return;x.value='';if(norm(t)===norm(S.word))finish(me);else{room.child('guesses').push({id:me,t});beep(200,.2)}};
     x.onkeydown=e=>{if(e.key==='Enter')send()};btn('أرسل',send);feed=make('div','','box');add(feed);
   }
+}
+const TEAM=['الأحمر','الأزرق'];
+const CNW=[...new Set([...WORDS,...'ثلج,شتاء,صيف,مشروب,ليل,نهار,نار,ماء,ذهب,فضة,ملك,جيش,علم,خريطة,رسالة,عيد,حفلة,لعبة,سباق,كأس,دكتور,مهندس,معلم,طيار,صوت,نوم,حلم,وقت,سنة,رمل,حجر,حديد,خشب,زجاج,ورق,لون,عين,يد,قدم,رأس,سن,دم,عظم,بنك,فلوس,سفر,فندق,خيل,بر,وادي'.split(',')])];
+let pick=-1,cnSeen='',draft='',num='1';
+function cnRender(S,boss){
+  clear();app.className='still';
+  const teams=S.teams||{},lead=S.lead||{},mine=teams[me];
+  if(S.phase==='cnTeams'){
+    add(make('h2','🕵️ الشفرة'));
+    const o=make('ol');['فريقين، من 4 لاعبين وفوق. كل فريق له قائد.','القائد بس يشوف الألوان، ويعطي كلمة وحدة وعدد.','فريقه يخمن. إذا صح يكمل، وإذا ضغط محايدة أو كلمة الخصم ينتقل الدور.','الكلمة السودا = خسارة على طول.','أول فريق يطلع كل كلماته يفوز.'].forEach(t=>o.append(make('li',t)));add(o);
+    [0,1].forEach(t=>{const box=make('div','','box');box.append(make('h2','الفريق '+TEAM[t]));players().filter(([id])=>teams[id]===t).forEach(([id,p])=>box.append(make('p',(lead[t]===id?'👑 القائد: ':'')+p.name)));add(box);
+      btn(mine===t?'أنت في '+TEAM[t]:'انضم لـ '+TEAM[t],()=>{const u={['teams/'+me]:t};if(lead[1-t]===me)u['lead/'+(1-t)]=null;room.child('state').update(u)},'t'+t)});
+    if(mine!==undefined&&lead[mine]!==me)btn('👑 أنا القائد',()=>room.child('state/lead/'+mine).set(me));
+    if(boss){btn('يلا نبدأ',()=>cnStart(S),'alt');btn('رجوع',()=>room.child('state').set({phase:'lobby'}))}else add(make('p','القائد يبدأ لما تجهزون…'));
+    return;
+  }
+  const over=S.phase==='cnEnd',open=S.open||{},turn=S.turn,isLead=lead[mine]===me,myTurn=mine===turn&&!over,canPick=myTurn&&!isLead&&!!S.clue;
+  const left=[0,1].map(t=>S.colors.filter((c,i)=>c===t&&!open[i]).length);
+  add(make('h2',over?'🏆 فاز الفريق '+TEAM[S.win]:'دور '+TEAM[turn]));
+  add(make('p','🔴 باقي '+left[0]+'  •  🔵 باقي '+left[1]+(mine===undefined?'':'  •  أنت '+TEAM[mine]+(isLead?' (القائد)':''))));
+  if(!over)add(make('h2',S.clue?'«'+S.clue.w+'» : '+S.clue.n:'قائد '+TEAM[turn]+' يفكر…'));
+  const grid=make('div','','grid');
+  S.words.forEach((w,i)=>{
+    const c=S.colors[i],shownC=open[i]||over,b=make('button',w,shownC?'k'+c:isLead?'k'+c+' hint':'');
+    if(open[i])b.classList.add('done');if(pick===i)b.classList.add('sel');
+    b.onclick=()=>{if(!canPick||open[i])return;if(pick!==i){pick=i;beep(600,.08);cnRender(R.state,boss)}else{pick=-1;cnOpen(i,turn)}};
+    grid.append(b);
+  });
+  add(grid);
+  if(canPick){add(make('p','اضغط الكلمة مرتين للتأكيد'));btn('خلصنا، دور الثاني',()=>room.child('state').update({turn:1-turn,clue:null}))}
+  if(myTurn&&isLead&&!S.clue){
+    const x=make('input');x.placeholder='كلمة التلميح';x.value=draft;x.oninput=()=>draft=x.value;
+    const n=make('input');n.type='number';n.min=1;n.max=9;n.value=num;n.setAttribute('aria-label','العدد');n.oninput=()=>num=n.value;add(x,n);
+    btn('أرسل التلميح',()=>{const w=x.value.trim();if(!w||/\s/.test(w))return alert('كلمة وحدة بس');if(S.words.some((v,i)=>!open[i]&&norm(v)===norm(w)))return alert('ما يصير تقول كلمة من اللوحة');draft='';room.child('state/clue').set({w,n:Math.max(1,Math.min(9,+n.value||1))});num='1'},'alt');
+  }
+  if(boss){if(over)btn('لعبة جديدة',()=>room.child('state').set({phase:'cnTeams',teams,lead}),'alt');else btn('تخطي الدور',()=>room.child('state').update({turn:1-turn,clue:null}));btn('رجوع للألعاب',()=>room.child('state').set({phase:'lobby'}))}
+  const key=S.round+'|'+Object.keys(open).length+'|'+(S.clue?S.clue.w:'')+turn+S.phase;
+  if(key!==cnSeen){cnSeen=key;if(over){party();[523,659,784,1047,1319].forEach((f,k)=>beep(f,.25,k*.1))}else if(S.clue){beep(880,.15);beep(1175,.2,.12)}else beep(330,.25)}
+}
+function cnStart(S){
+  const teams=S.teams||{},lead=S.lead||{};
+  for(const t of[0,1]){if(Object.entries(teams).filter(([id,v])=>v===t&&(R.players[id]||{}).on).length<2)return alert('كل فريق يحتاج لاعبين على الأقل');if(teams[lead[t]]!==t)return alert('اختاروا قائد الفريق '+TEAM[t])}
+  const first=Math.random()<.5?0:1,mix=a=>a.sort(()=>Math.random()-.5);
+  pick=-1;draft='';
+  room.child('state').set({phase:'cn',teams,lead,turn:first,round:Date.now(),words:mix([...CNW]).slice(0,25),colors:mix([...Array(9).fill(first),...Array(8).fill(1-first),...Array(7).fill(2),3])});
+}
+function cnOpen(i,turn){
+  room.child('state').transaction(s=>{
+    if(!s)return s;if(s.phase!=='cn'||s.turn!==turn||!s.clue||(s.open&&s.open[i]))return;
+    s.open=Object.assign({},s.open,{[i]:true});const c=s.colors[i],done=t=>s.colors.every((v,k)=>v!==t||s.open[k]);
+    if(c===3){s.phase='cnEnd';s.win=1-turn}else if(done(0)||done(1)){s.phase='cnEnd';s.win=done(0)?0:1}else if(c!==turn){s.turn=1-turn;s.clue=null}
+    return s;
+  },()=>{},false);
+  beep(500,.12);if(navigator.vibrate)navigator.vibrate(60);
 }
 function updateFeed(){feed.textContent='';Object.values(R.guesses||{}).slice(-5).reverse().forEach(q=>feed.append(make('p',name(q.id)+': '+q.t)))}
 setInterval(()=>{
