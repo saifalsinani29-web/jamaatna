@@ -1144,7 +1144,7 @@ function screen(t){clearInterval(timer);const h=$('inT');h.textContent=t;h.class
 const btn=(text,cls,fn)=>{const b=make('button',text,cls);b.onclick=()=>{if(!busy)fn()};add(b);return b};
 function setup(){
   screen('🕵️ برا السالفة');
-  add(make('p','كلكم تعرفون الموضوع إلا واحد برا السالفة. كل واحد يقول كلمة بدون تكرار، وبعدها تصوتون. إذا انكشف وما عرف الموضوع، كل واحد غيره ياخذ نقطة. وإذا فاز ياخذ نقطتين.'));
+  add(make('p','كلكم تعرفون الموضوع إلا واحد برا السالفة. تسألون بعض خلال 5 دقايق، وبعدها تصوتون. إذا انكشف وما عرف الموضوع، كل واحد غيره ياخذ نقطة. وإذا فاز ياخذ نقطتين.'));
   btn('زيد لاعب','',()=>{if(names.length<12)names.push('');setup()});
   btn('شيل آخر لاعب','',()=>{if(names.length>4)names.pop();setup()});
   names.forEach((v,i)=>{const x=make('input');x.value=v;x.placeholder='اسم لاعب '+(i+1);x.oninput=()=>names[i]=x.value;add(x)});
@@ -1153,29 +1153,29 @@ function setup(){
 function each(ids,act,done){const next=k=>{if(k>=ids.length)return done();screen('أعطوا الهاتف لـ '+nm(ids[k]));btn('أنا '+nm(ids[k]),'gold',()=>act(ids[k],()=>next(k+1)))};next(0)}
 function start(){
   while(score.length<names.length)score.push(0);
-  alive=names.map((_,i)=>i);spy=Math.floor(Math.random()*names.length);topic=TOPICS[Math.floor(Math.random()*TOPICS.length)];round=0;
+  alive=names.map((_,i)=>i);spy=Math.floor(Math.random()*names.length);topic=TOPICS[Math.floor(Math.random()*TOPICS.length)];round=0;left=300;
   each(alive,(i,done)=>{
     screen(i===spy?'🤫 أنت برا السالفة':'الموضوع');
     add(make('div',i===spy?'؟؟؟':topic,'who'));btn('خبّيت','gold',done);
   },words);
 }
+let left=300;
 function words(){
-  const order=mix([...alive]);round++;
-  if(order[0]===spy){const k=1+Math.floor(Math.random()*(order.length-1));[order[0],order[k]]=[order[k],order[0]]}
-  const say=n=>{
-    if(n>=order.length)return vote();
-    screen('الجولة '+round+': قول كلمة');
-    let s=15;const ring=make('div','15','ring');ring.style.setProperty('--p','100%');
-    add(make('div',nm(order[n]),'who'),ring);btn(n<order.length-1?'اللي بعده':'التصويت','gold',()=>say(n+1));
-    beep(784,.25);
-    timer=setInterval(()=>{
-      if(!ring.isConnected||!$('in').classList.contains('on'))return clearInterval(timer);
-      ring.textContent=--s;ring.style.setProperty('--p',s/15*100+'%');
-      if(s&&s<=5)beep(880,.08,0,.08);
-      if(!s){clearInterval(timer);ring.textContent='⏰';beep(294,.5,0,.15)}
-    },1000);
+  screen('اسألوا بعض 🤔');round++;
+  const box=make('div');box.innerHTML='<svg viewBox="0 0 200 200" style="width:min(250px,70vw);display:block;margin:auto"><circle cx="100" cy="100" r="88" fill="#f6e7c8"/><circle class="arc" cx="100" cy="100" r="92" fill="none" stroke="#f4ad3d" stroke-width="10" stroke-dasharray="578" transform="rotate(-90 100 100)"/>'+Array.from({length:12},(_,k)=>'<path d="M100 20V30" stroke="#2a1712" stroke-width="4" transform="rotate('+k*30+' 100 100)"/>').join('')+'<path class="hand" d="M100 112V34" stroke="#c9382f" stroke-width="5" stroke-linecap="round"/><circle cx="100" cy="100" r="8" fill="#2a1712"/></svg><h1 class="num" dir="ltr" style="font-size:56px"></h1>';
+  add(box);btn('🗳️ تصويت','gold',vote);
+  const end=Date.now()+left*1000,arc=box.querySelector('.arc'),hand=box.querySelector('.hand'),num=box.querySelector('.num');hand.style.transformOrigin='100px 100px';
+  let last=-1;
+  const tick=()=>{
+    if(!box.isConnected||!$('in').classList.contains('on'))return clearInterval(timer);
+    const ms=Math.max(0,end-Date.now());left=Math.ceil(ms/1000);
+    hand.style.transform='rotate('+(300000-ms)*.006+'deg)';
+    if(left===last)return;last=left;
+    num.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');arc.style.strokeDashoffset=578*(1-left/300);
+    if(left&&left<=10)beep(900,.08,0,.12);
+    if(!left){clearInterval(timer);beep(294,.6);num.textContent='خلص الوقت!'}
   };
-  say(0);
+  timer=setInterval(tick,50);tick();
 }
 function vote(){
   tally={};skips=0;
@@ -1187,7 +1187,7 @@ function vote(){
 }
 function count(){
   const max=Math.max(0,...Object.values(tally)),top=alive.filter(j=>tally[j]===max);
-  if(max<2||top.length>1||max<=skips){screen('😶 ما طلع أحد');btn('كلمة ثانية','gold',words);return}
+  if(max<2||top.length>1||max<=skips){screen('😶 ما طلع أحد');btn('رجوع للمؤقت','gold',words);return}
   const out=top[0];alive=alive.filter(j=>j!==out);
   screen('طالع من اللعبة...');add(make('div',nm(out),'vanish'),make('p','عليه '+max+' أصوات'));
   btn('اكشفوا','gold',()=>{
@@ -1207,7 +1207,7 @@ function end(spyWins){
   const t=make('table');[['اللاعب','النقاط'],...names.map((_,i)=>[nm(i),score[i]]).sort((a,b)=>b[1]-a[1])].forEach(r=>{const tr=t.insertRow();r.forEach(v=>tr.insertCell().textContent=v)});add(t);
   btn('جولة جديدة','gold',start);btn('تغيير اللاعبين','',()=>{score=[];setup()});
 }
-function intro(){screen('🕵️ برا السالفة');add(rulesList(['👥 من 4 إلى 12 لاعب.','الهاتف يمر على الكل، وكلكم تشوفون الموضوع إلا واحد برا السالفة.','كل واحد يقول كلمة عن الموضوع خلال 15 ثانية بدون تكرار.','تصوتون بالسر أو تطوفون. صاحب أعلى الأصوات يطلع إذا عليه صوتين أو أكثر.','إذا انكشف يختار الموضوع من 6. إذا غلط كل واحد غيره ياخذ نقطة.','إذا عرف الموضوع أو بقى مع واحد بس، ياخذ نقطتين.']));btn('فهمت، يلا','gold',setup)}
+function intro(){screen('🕵️ برا السالفة');add(rulesList(['👥 من 4 إلى 12 لاعب.','الهاتف يمر على الكل، وكلكم تشوفون الموضوع إلا واحد برا السالفة.','عندكم 5 دقايق تسألون بعض عن الموضوع بدون ما تفضحونه.','تصوتون بالسر أو تطوفون. صاحب أعلى الأصوات يطلع إذا عليه صوتين أو أكثر.','إذا انكشف يختار الموضوع من 6. إذا غلط كل واحد غيره ياخذ نقطة.','إذا عرف الموضوع أو بقى مع واحد بس، ياخذ نقطتين.']));btn('فهمت، يلا','gold',setup)}
 $('inOpen').onclick=e=>{if(busy)return;intro();go('in',e.currentTarget)};
 })();
 (()=>{
