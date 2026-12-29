@@ -51,11 +51,14 @@ h2,h1{animation:enter .6s both,glow 2.4s ease-in-out infinite alternate}
 #wipe{background:linear-gradient(135deg,#f4ad3d,#ff5fa2,#7c4dff)!important}
 .still>*,.still h2{animation:none!important}
 }
+#qr{width:232px;margin:auto;padding:16px;background:#fff;border-radius:16px}
+#qr canvas,#qr img{width:200px;height:200px;border-radius:0;margin:auto}
 </style>
 </head>
 <body>
 <a href="index.html" style="display:inline-block;color:#fbf1da;margin-bottom:10px">← رجوع لجمعتنا</a>
 <main id="app"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
@@ -134,6 +137,7 @@ function render(id){
   if(S.phase==='lobby'){
     add(make('h2','الغرفة '+id));
     btn('📤 أرسل الرابط',async b=>{try{if(navigator.share)await navigator.share({title:'جمعتنا',url:location.href});else{await navigator.clipboard.writeText(location.href);b.textContent='انتسخ الرابط'}}catch(e){}});
+    if(typeof QRCode!=='undefined'){const q=make('div');q.id='qr';add(q,make('p','صوّر الرمز بالكاميرا وادخل'));new QRCode(q,{text:location.href,width:200,height:200})}
     const list=make('div','','box');players().forEach(([pid,p])=>list.append(make('p',(pid===host()?'👑 ':'')+p.name+(p.on?'':' (طالع)'))));add(list);
     if(boss){add(make('h2','وش نلعب؟'));btn('✏️ ارسم وخمّن',()=>room.child('state').set({phase:'intro'}),'alt');btn('🕵️ الشفرة',()=>room.child('state').set({phase:'cnTeams'}));btn('🔪 مافيا',()=>room.child('state').set({phase:'mzIntro'}),'alt')}
     else add(make('p','في انتظار القائد يختار اللعبة…'));
